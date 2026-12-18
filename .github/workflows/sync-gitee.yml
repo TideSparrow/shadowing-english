@@ -1,0 +1,76 @@
+name: Sync to Gitee
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - '*'
+  workflow_dispatch:
+
+concurrency:
+  group: sync-gitee-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure SSH for Gitee
+        env:
+          GITEE_SSH_PRIVATE_KEY: ${{ secrets.GITEE_SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$GITEE_SSH_PRIVATE_KEY" > ~/.ssh/gitee_sync_key
+          chmod 600 ~/.ssh/gitee_sync_key
+          ssh-keyscan -t ed25519,rsa gitee.com >> ~/.ssh/known_hosts
+
+      - name: Rewrite README UTM parameters and push to Gitee
+        env:
+          GIT_SSH_COMMAND: ssh -i ~/.ssh/gitee_sync_key -o IdentitiesOnly=yes
+          GITEE_REPO: git@gitee.com:tide-sparrow/shadowing-english.git
+        run: |
+          git remote remove gitee 2>/dev/null || true
+          git remote add gitee "$GITEE_REPO"
+
+          if [[ "${GITHUB_REF}" == "refs/heads/main" || "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            git checkout -B gitee-sync
+
+            python3 - <<'PY'
+          import glob, pathlib, re
+
+          pattern = re.compile(
+              r'(utm_(?:source|medium|campaign|content|term))=([^&\s\)\"\'\>#]+)',
+              re.IGNORECASE,
+          )
+
+          def rewrite(match):
+              key, val = match.group(1), match.group(2)
+              new_val = re.sub(r'github', 'gitee', val, flags=re.IGNORECASE)
+              return f'{key}={new_val}'
+
+          for p in sorted(glob.glob('README*.md')):
+              path = pathlib.Path(p)
+              text = path.read_text(encoding='utf-8')
+              updated = pattern.sub(rewrite, text)
+              if updated != text:
+                  path.write_text(updated, encoding='utf-8')
+                  print(f'Rewrote UTM in {p}')
+          PY
+
+            if ! git diff --quiet; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add README*.md
+              git commit -m "chore(gitee): update README UTM parameters for Gitee"
+            fi
+
+            git push --force gitee HEAD:refs/heads/main
+          fi
+
+          git push gitee --tags
