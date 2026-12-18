@@ -1,0 +1,146 @@
+name: Sync Release to Gitee
+
+on:
+  workflow_run:
+    workflows: ["Publish Release"]
+    types:
+      - completed
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to sync (empty = latest)"
+        required: false
+        default: ""
+
+concurrency:
+  group: sync-gitee-release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  sync-release:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Sync latest GitHub Release and assets to Gitee
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GH_REPO: TideSparrow/shadowing-english
+          GITEE_OWNER: tide-sparrow
+          GITEE_REPO: shadowing-english
+          INPUT_TAG: ${{ github.event.inputs.tag || '' }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess, time, urllib.parse
+
+          token = os.environ["GITEE_TOKEN"]
+          gh_repo = os.environ["GH_REPO"]
+          owner = os.environ["GITEE_OWNER"]
+          gitee_repo = os.environ["GITEE_REPO"]
+          target_tag = os.environ.get("INPUT_TAG") or os.environ.get("RELEASE_TAG") or ""
+          max_bytes = 99 * 1024 * 1024  # Gitee free tier single-file limit is 100 MB
+
+          cmd = ["gh", "release", "view"]
+          if target_tag:
+              cmd.append(target_tag)
+          cmd += ["-R", gh_repo, "--json", "tagName,name,body,isPrerelease,assets"]
+          rel = json.loads(subprocess.check_output(cmd).decode("utf-8"))
+
+          tag = rel["tagName"]
+          title = rel.get("name") or tag
+          body = (rel.get("body") or f"同步自 GitHub Release {tag}").strip()
+          is_pre = bool(rel.get("isPrerelease", False))
+          assets = rel.get("assets") or []
+
+          oversized = [a for a in assets if a.get("size", 0) > max_bytes]
+          uploadable = [a for a in assets if a.get("size", 0) <= max_bytes]
+
+          if oversized:
+              lines = ["", "---", "> 说明：以下安装包超过 Gitee 单文件 100 MB 限制，请前往 GitHub Releases 下载："]
+              for a in oversized:
+                  mb = a["size"] / (1024 * 1024)
+                  lines.append(f"> - [{a['name']}]({a['url']}) ({mb:.1f} MB)")
+              body = body + "\n" + "\n".join(lines)
+
+          def gitee_get(path):
+              url = f"https://gitee.com/api/v5{path}"
+              sep = "&" if "?" in url else "?"
+              out = subprocess.check_output(["curl", "-sS", f"{url}{sep}access_token={token}"]).decode("utf-8")
+              try:
+                  return json.loads(out)
+              except Exception:
+                  return {}
+
+          # Check or create Gitee release
+          existing = gitee_get(f"/repos/{owner}/{gitee_repo}/releases/tags/{urllib.parse.quote(tag)}")
+          if isinstance(existing, dict) and existing.get("id"):
+              rel_id = existing["id"]
+              print(f"Found existing Gitee release {tag} (id={rel_id})")
+          else:
+              payload = json.dumps({
+                  "access_token": token,
+                  "tag_name": tag,
+                  "name": title,
+                  "body": body,
+                  "target_commitish": "main",
+                  "prerelease": is_pre,
+              })
+              resp_txt = subprocess.check_output([
+                  "curl", "-sS", "-X", "POST",
+                  "-H", "Content-Type: application/json",
+                  "-d", payload,
+                  f"https://gitee.com/api/v5/repos/{owner}/{gitee_repo}/releases",
+              ]).decode("utf-8")
+              resp = json.loads(resp_txt)
+              if not resp.get("id"):
+                  raise RuntimeError(f"Failed creating Gitee release {tag}: {resp_txt}")
+              rel_id = resp["id"]
+              existing = resp
+              print(f"Created Gitee release {tag} (id={rel_id})")
+
+          # List already uploaded attach_files on Gitee
+          attach_list = gitee_get(f"/repos/{owner}/{gitee_repo}/releases/{rel_id}/attach_files")
+          existing_names = set()
+          if isinstance(attach_list, list):
+              for item in attach_list:
+                  if isinstance(item, dict) and item.get("name"):
+                      existing_names.add(item["name"])
+
+          missing = [a for a in uploadable if a["name"] not in existing_names]
+          if not missing:
+              print(f"All {len(uploadable)} uploadable assets already synced on Gitee for {tag}.")
+          else:
+              dl_dir = pathlib.Path("/tmp/gitee-release-assets")
+              dl_dir.mkdir(parents=True, exist_ok=True)
+              for a in missing:
+                  name = a["name"]
+                  dest = dl_dir / name
+                  print(f"Downloading {name} from GitHub...")
+                  subprocess.check_call([
+                      "gh", "release", "download", tag,
+                      "-R", gh_repo,
+                      "-p", name,
+                      "-D", str(dl_dir),
+                      "--clobber",
+                  ])
+                  print(f"Uploading {name} to Gitee...")
+                  up_txt = subprocess.check_output([
+                      "curl", "-sS", "--retry", "3", "--retry-delay", "5",
+                      "-X", "POST",
+                      "-F", f"access_token={token}",
+                      "-F", f"file=@{dest}",
+                      f"https://gitee.com/api/v5/repos/{owner}/{gitee_repo}/releases/{rel_id}/attach_files",
+                  ]).decode("utf-8")
+                  uresp = json.loads(up_txt)
+                  if not (uresp.get("id") or uresp.get("browser_download_url")):
+                      raise RuntimeError(f"Failed uploading {name}: {up_txt}")
+                  print(f"✓ Uploaded {name}")
+                  dest.unlink(missing_ok=True)
+          PY
