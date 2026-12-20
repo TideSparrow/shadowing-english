@@ -265,3 +265,4 @@ For English listening practice, English speaking practice, and English shadowing
 ## ⭐ More from TideSparrow
 
 - [Browser Game Hub](https://browsergamehub.net/?utm_source=shadowing_english&utm_medium=referral&utm_campaign=github_readme&utm_content=en) — A collection of free games you can play directly in your browser.
+- [BlockGames](https://freeblockgames.com/?utm_source=shadowing_english&utm_medium=referral&utm_campaign=github_readme&utm_content=en) — Play free online block puzzles, falling sand, brick breakers, and 3D voxel games right in your browser.
