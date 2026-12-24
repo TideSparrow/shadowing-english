@@ -264,5 +264,6 @@ For English listening practice, English speaking practice, and English shadowing
 
 ## ⭐ More from TideSparrow
 
+- [VoxFoundry](https://github.com/TideSparrow/VoxFoundry) — Open-source, local-first AI voice workstation built in Rust (~5.3 MB): offline voice cloning, 310+ neural voices, sentence-synced MP3/SRT/VTT & web player export, and global quick-read orb — zero API keys required.
 - [Browser Game Hub](https://browsergamehub.net/?utm_source=shadowing_english&utm_medium=referral&utm_campaign=github_readme&utm_content=en) — A collection of free games you can play directly in your browser.
 - [BlockGames](https://freeblockgames.com/?utm_source=shadowing_english&utm_medium=referral&utm_campaign=github_readme&utm_content=en) — Play free online block puzzles, falling sand, brick breakers, and 3D voxel games right in your browser.
