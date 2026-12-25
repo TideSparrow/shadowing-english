@@ -291,3 +291,4 @@ Shadowing English 使用 [MIT License](LICENSE) 开源。
 - [VoxFoundry](https://github.com/TideSparrow/VoxFoundry) — 开源、本地优先的 AI 语音工作站（纯 Rust ~5.3 MB）：支持离线声音克隆、310+ 神经语音多角色编排、逐句同步字幕/音频导出与全局划词朗读，零 API Key 开箱即用。
 - [Browser Game Hub](https://browsergamehub.net/?utm_source=shadowing_english&utm_medium=referral&utm_campaign=github_readme&utm_content=zh) — 免费浏览器游戏合集，打开网页就能玩。
 - [BlockGames](https://freeblockgames.com/?utm_source=shadowing_english&utm_medium=referral&utm_campaign=github_readme&utm_content=zh) — 免费在线方块游戏合集，涵盖消除、流沙、打砖块与 3D 体素玩法，打开网页就能玩。
+- [Delivery Kalesh](https://deliverykalesh.online/?utm_source=shadowing_english&utm_medium=referral&utm_campaign=github_readme&utm_content=zh) — 免费在线街头摩托竞速游戏，支持电脑与手机浏览器直接游玩，抢夺包裹、躲避车流，与好友竞速送达。
