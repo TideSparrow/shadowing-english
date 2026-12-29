@@ -292,3 +292,4 @@ Shadowing English 使用 [MIT License](LICENSE) 开源。
 - [Browser Game Hub](https://browsergamehub.net/?utm_source=shadowing_english&utm_medium=referral&utm_campaign=github_readme&utm_content=zh) — 免费浏览器游戏合集，打开网页就能玩。
 - [BlockGames](https://freeblockgames.com/?utm_source=shadowing_english&utm_medium=referral&utm_campaign=github_readme&utm_content=zh) — 免费在线方块游戏合集，涵盖消除、流沙、打砖块与 3D 体素玩法，打开网页就能玩。
 - [Delivery Kalesh](https://deliverykalesh.online/?utm_source=shadowing_english&utm_medium=referral&utm_campaign=github_readme&utm_content=zh) — 免费在线街头摩托竞速游戏，支持电脑与手机浏览器直接游玩，抢夺包裹、躲避车流，与好友竞速送达。
+- [World Night Ride](https://worldnightride.online/?utm_source=shadowing_english&utm_medium=referral&utm_campaign=github_readme&utm_content=zh) — 免费在线夜间城市漫游驾驶游戏，基于真实 OpenStreetMap 地图畅游台北、香港、曼谷、上海、吉隆坡、首尔与伦敦 7 座城市，打开网页就能玩。
