@@ -27,9 +27,9 @@ Reference for future planning: [Everyone Can Use English / Enjoy](https://github
 
 ## Video overview
 
-[![Watch the Shadowing English promo video](assets/showcase/promo-cover.jpg)](https://tidesparrow.github.io/shadowing-english/media/shadowing-english-promo.mp4)
+https://github.com/user-attachments/assets/2a82ba83-0131-4b82-8e3c-a87c3acb8950
 
-[▶ Play promo video directly (MP4 · 1080p 60fps)](https://tidesparrow.github.io/shadowing-english/media/shadowing-english-promo.mp4)
+[▶ Open MP4 directly (1080p 60fps)](https://tidesparrow.github.io/shadowing-english/media/shadowing-english-promo.mp4)
 
 ## Screenshots
 
