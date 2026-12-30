@@ -19,7 +19,7 @@ English · [中文](README.md)
 [![GitHub issues](https://img.shields.io/github/issues/TideSparrow/shadowing-english)](https://github.com/TideSparrow/shadowing-english/issues)
 [![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/marklongpcm)
 
-[Download the latest release](https://github.com/TideSparrow/shadowing-english/releases/latest) · [Subtitle guide](#subtitles-from-import-to-word-level-shadowing) · [Subtitle lessons & Token costs](#saved-subtitle-lessons) · [Run from source](#run-from-source) · [Import learning materials](#import-learning-materials)
+[Download the latest release](https://github.com/TideSparrow/shadowing-english/releases/latest) · [Natural neural speech (Edge TTS)](#natural-neural-speech-edge-tts) · [Subtitle guide](#subtitles-from-import-to-word-level-shadowing) · [Subtitle lessons & Token costs](#saved-subtitle-lessons) · [Run from source](#run-from-source) · [Import learning materials](#import-learning-materials)
 
 **Future features**: Improve study, review, and video navigation first, then expand contextual vocabulary learning, illustrated cards, IELTS reference-list coverage tasks, and dialogue practice with recording and dubbing. [Read the roadmap and implementation order (Chinese)](ROADMAP.md). These are planned improvements, not released features.
 
@@ -77,13 +77,23 @@ Short loops keep auditory recognition and spoken output together. A few lines at
 - **Word lookup from subtitles**: Tap a word for its definition while it is still in context.
 - **Full word-by-word transcript**: The active sentence and word follow playback in the complete transcript reader.
 - **Tap words in video subtitles**: Look up words directly from the subtitle over the video.
-- **Saved words and phrases**: Keep useful vocabulary and expressions in dedicated review spaces. Reconnect historical words to reimported videos at their original timestamps; context sentences follow subtitle letter-case settings while preserving the original text.
+- **Natural neural speech (Edge TTS)**: Built-in Microsoft Edge online neural voices with no API key required (8 English voices across US/UK/AU accents and 4 Chinese voices), powering word lookup, phrase playback, lesson narration, and example dialogues—with local audio caching, background prefetching, loading-state duplicate-tap protection, and automatic fallback to device TTS when offline. [See speech features](#natural-neural-speech-edge-tts).
+- **Saved words and phrases**: Keep useful vocabulary and expressions in dedicated review spaces. Click any word card to view pronunciation, definitions, and video clips; click any phrase card to jump straight back to the source timestamp. Reconnect historical words to reimported videos at their original timestamps; context sentences follow subtitle letter-case settings while preserving the original text.
 - **Anki export**: Export saved words and phrases as a ready-to-import `.apkg` deck or TSV/CSV, including pronunciation, meaning, multiple subtitle contexts, translations, and episode timestamps. English contexts and phrases follow the subtitle letter-case setting at export time; saved originals remain unchanged.
 - **Shadowing practice**: Record each shadowing session as part of your learning activity.
 - **Learning progress**: Track study time, sentences, phrases, course progress, levels, and achievements.
 - **Optional AI subtitles**: Generate or switch subtitles for videos without them using your own provider configuration.
-- **AI subtitle lessons (consume Tokens)**: Explain the current utterance using nearby dialogue, with three automatically saved cards covering context, expressions, and usage. [How to use lessons and understand Token costs](#saved-subtitle-lessons).
+- **AI subtitle lessons (consume Tokens)**: Explain the current utterance using nearby dialogue, with three automatically saved cards covering context, expressions, and usage—plus independent per-sentence playback and speed controls for every dialogue example. [How to use lessons and understand Token costs](#saved-subtitle-lessons).
 - **Local first**: Your videos, subtitles, and learning records remain centered on your device.
+
+## Natural neural speech (Edge TTS)
+
+Built-in system TTS often sounds robotic for listening and shadowing practice. Shadowing English integrates Microsoft Edge online neural voices—**free and with no API key setup**—so pronunciation sounds natural out of the box:
+
+- **Multiple accents and bilingual voices**: Includes 8 English neural voices (US Jenny / Aria / Guy / Andrew / Emma, UK Sonia / Ryan, AU Natasha) and 4 Chinese neural voices (Xiaoxiao / Xiaoyi / Yunxi / Yunyang), all previewable in Settings → Speech.
+- **Consistent across the app**: Powers subtitle word lookup, wordbook and phrase playback, AI subtitle lesson narration and dialogue examples, and spoken Chinese feedback in shadowing coaching.
+- **Fast and reliable playback**: Synthesized audio is cached locally on disk (with cache size stats and one-click clear in Settings), lesson narration and dialogue examples prefetch silently in the background, and play buttons show a loading state that prevents accidental duplicate clicks.
+- **Automatic offline fallback**: When auto-fallback is enabled, network issues or offline sessions seamlessly fall back to local device TTS without interrupting study.
 
 ## AB looping
 
@@ -152,7 +162,7 @@ When you recognize every word but still miss the speaker's meaning, use nearby d
 1. **Configure AI**: Open Settings → Translation (设置 → 翻译), choose a language-model provider, and enter your API key, endpoint, and model. Ordinary machine-translation APIs cannot generate lessons. Without a configured model, no analysis request is sent.
 2. **Explain the current line**: Play a video with English subtitles and click **精讲这句** (Explain this line) at the upper right of the player, or choose the same action from a subtitle's menu. Playback pauses. If the lesson is not already saved, clicking sends an AI request to complete and explain the current utterance using nearby dialogue.
 3. **Read the three cards**: Switch among **场景理解** (Context), **表达拆解** (Expression), and **用法对照** (Usage) for a natural translation, the reasoning behind an expression, and examples in other situations. The header shows the provider's reported input, output, and total Tokens.
-4. **Listen to the explanation**: Click **播放讲解** (Play explanation) for bilingual device narration that advances through the cards. The adjacent **语速** (Speed) control follows the app's speech setting by default; an independent 0.5×–3× setting is remembered. Changes during playback take effect on the next segment. You can stop, read the script, or return to the source video.
+4. **Listen to the explanation and dialogue examples**: Click **播放讲解** (Play explanation) for bilingual narration that advances through the cards. The adjacent **语速** (Speed) control follows the app's speech setting by default; an independent `0.5×`–`3×` setting is remembered and takes effect on the next segment. Each dialogue example bubble also includes its own **Play / Stop** button and an independent **dialogue speed** selector (`0.5×`–`3×`), with loading feedback, duplicate-tap protection, and background prefetching—without altering the main explanation content or speed. You can stop, read the script, or return to the source video at any time.
 5. **Review later**: Successful lessons are saved automatically. Reopen them from the global **精讲** library or the player's **精讲** sidebar tab. The library defaults to cards with a list toggle and 24 groups per page; search and course filters cover all saved lessons. Small illustrations are bundled, with no separate image generation required.
 
 ### Tokens and costs
