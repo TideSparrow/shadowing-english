@@ -40,6 +40,9 @@ https://github.com/user-attachments/assets/17b89c21-867e-486a-98f8-5fcb95405c43
 | AI 字幕精讲 · 理解句子的真实含义 | 精讲库 · 保存后反复复习 |
 | <img src="assets/showcase/lesson-dialog.jpg" alt="真实 App 精讲弹窗：场景理解、表达拆解、用法对照，以及接口返回的 Token 用量、播放讲解和独立语速" width="100%" /> | <img src="assets/showcase/lesson-library.jpg" alt="真实 App 精讲库：已保存的卡片、课程筛选、搜索与卡片列表切换" width="100%" /> |
 | 根据当前句和附近对白整理解释、误区与例句；首次解析会消耗自己的模型 Token。 | 卡片自动保存到本机，复看不再请求 AI；支持卡片／列表切换，超过 24 组显示分页。 |
+| 在线神经语音朗读（Edge TTS） | 精讲对话例句 · 独立播放与倍速 |
+| <img src="assets/showcase/edge-tts-settings.jpg" alt="Edge 神经语音设置：免 API Key 切换中英文神经音色、试听、自动回退与本地缓存管理" width="100%" /> | <img src="assets/showcase/lesson-dialogue-playback.jpg" alt="精讲迁移对话例句支持单句播放、加载态防连点与独立倍速调节" width="100%" /> |
+| 免费内置美／英／澳多口音神经语音，带本地缓存与断网自动回退。 | 每条迁移对话例句均可独立点播和调节倍速，不打扰原有讲解流程。 |
 | 点词查译与上下文 | 全文逐词阅读与播放联动 |
 | <img src="assets/showcase/word-lookup-popup.png" alt="点按逐句字幕单词后显示的翻译和上下文弹窗" width="100%" /> | <img src="assets/showcase/full-transcript-reader.png" alt="逐词全文阅读器，当前播放句和单词会自动高亮" width="100%" /> |
 | 点按字幕单词，立即查看释义、原句上下文，并可收藏或播放发音。 | 打开全文逐词阅读器，播放进度会同步定位当前句和单词。 |
@@ -95,6 +98,10 @@ Shadowing English 是一个 English shadowing app：你导入自己有权使用�
 ## 在线神经语音朗读（Edge TTS）
 
 系统自带的离线语音往往偏机械，练听力和跟读时不够自然。Shadowing English 内置了微软 Edge 在线神经语音，**免费且无需配置 API Key**，打开即可使用更接近真人的朗读效果：
+
+| 在线神经语音 vs 系统本地语音 | 多口音音色、试听与本地缓存管理 |
+| :---: | :---: |
+| <img src="assets/showcase/edge-tts-upgrade.jpg" alt="Edge 神经语音升级引导：对比在线神经语音与系统本地语音，支持一键试听和切换" width="100%" /> | <img src="assets/showcase/edge-tts-settings.jpg" alt="设置中的朗读语音面板：支持选择美式/英式/澳式英文音色、中文讲解音色、断网回退和清理缓存" width="100%" /> |
 
 - **多口音中英文音色**：内置 8 种英文神经音色（美式 Jenny / Aria / Guy / Andrew / Emma、英式 Sonia / Ryan、澳式 Natasha）与 4 种中文神经音色（Xiaoxiao / Xiaoyi / Yunxi / Yunyang），可在「设置 → 朗读」随时试听并切换。
 - **覆盖全学习链路**：统一驱动字幕点词发音、单词本与短语库朗读、AI 字幕精讲的整卡讲解与单句对话例句、以及跟读指导的中文语音播报。
@@ -172,6 +179,8 @@ AI 识别仍可能受到背景音乐、多人重叠说话、口音和录音质�
 **首次解析会消耗你自己配置的大模型 Token，可能产生服务商费用；已保存的卡片可在本机直接复习。**
 
 [查看精讲弹窗实拍](assets/showcase/lesson-dialog.jpg) · [查看精讲库实拍](assets/showcase/lesson-library.jpg)
+
+<img src="assets/showcase/lesson-dialogue-playback.jpg" alt="精讲卡片中的迁移对话例句：每条支持独立播放与停止，顶部支持独立对话倍速调节" width="100%" />
 
 ### 如何使用
 

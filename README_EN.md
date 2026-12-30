@@ -34,6 +34,9 @@ Reference for future planning: [Everyone Can Use English / Enjoy](https://github
 | AI subtitle lessons · Understand the meaning | Lesson library · Save and revisit |
 | <img src="assets/showcase/lesson-dialog.jpg" alt="Actual app screenshot of contextual lesson cards with reported input, output and total Tokens, narration playback and an independent speed selector" width="100%" /> | <img src="assets/showcase/lesson-library.jpg" alt="Actual app screenshot of saved lesson cards with search, course filters and card/list controls" width="100%" /> |
 | Explain a line using nearby dialogue, including pitfalls and examples. New analysis consumes your model's Tokens. | Cards are saved locally and reopening them makes no AI request. Switch between cards and lists; pagination appears above 24 groups. |
+| Natural neural speech (Edge TTS) | Lesson dialogue examples · Play & speed |
+| <img src="assets/showcase/edge-tts-settings.jpg" alt="Edge TTS settings with US, UK, and AU English voices, Chinese voices, preview buttons, offline fallback, and local cache controls" width="100%" /> | <img src="assets/showcase/lesson-dialogue-playback.jpg" alt="Lesson dialogue examples with per-bubble Play buttons and an independent speed selector" width="100%" /> |
+| Built-in neural voices across US/UK/AU accents with local caching and offline fallback—no API key needed. | Play each dialogue example independently with its own speed selector without affecting the main explanation. |
 | Word lookup in context | Full transcript, synced with playback |
 | <img src="assets/showcase/word-lookup-popup.png" alt="Translation and context popup after tapping a word in the sentence transcript" width="100%" /> | <img src="assets/showcase/full-transcript-reader.png" alt="Full word-by-word transcript reader with the current sentence and word highlighted" width="100%" /> |
 | Tap a subtitle word for its meaning, sentence context, saving, and pronunciation. | Open the complete word-by-word transcript; playback keeps the current sentence and word in view. |
@@ -89,6 +92,10 @@ Short loops keep auditory recognition and spoken output together. A few lines at
 ## Natural neural speech (Edge TTS)
 
 Built-in system TTS often sounds robotic for listening and shadowing practice. Shadowing English integrates Microsoft Edge online neural voices—**free and with no API key setup**—so pronunciation sounds natural out of the box:
+
+| Online neural voices vs. local device TTS | Accent selector, live preview, and local cache |
+| :---: | :---: |
+| <img src="assets/showcase/edge-tts-upgrade.jpg" alt="Edge TTS upgrade guide comparing online neural voices with local device TTS, with live preview and one-click switching" width="100%" /> | <img src="assets/showcase/edge-tts-settings.jpg" alt="Speech settings showing Edge TTS engine selection, English and Chinese neural voices, offline fallback, and cache management" width="100%" /> |
 
 - **Multiple accents and bilingual voices**: Includes 8 English neural voices (US Jenny / Aria / Guy / Andrew / Emma, UK Sonia / Ryan, AU Natasha) and 4 Chinese neural voices (Xiaoxiao / Xiaoyi / Yunxi / Yunyang), all previewable in Settings → Speech.
 - **Consistent across the app**: Powers subtitle word lookup, wordbook and phrase playback, AI subtitle lesson narration and dialogue examples, and spoken Chinese feedback in shadowing coaching.
@@ -156,6 +163,8 @@ When you recognize every word but still miss the speaker's meaning, use nearby d
 **New analysis consumes Tokens from your own configured language-model account and may incur provider charges. Saved cards can be reviewed locally.**
 
 [View the actual lesson dialog](assets/showcase/lesson-dialog.jpg) · [View the actual lesson library](assets/showcase/lesson-library.jpg)
+
+<img src="assets/showcase/lesson-dialogue-playback.jpg" alt="Lesson dialogue examples showing per-sentence Play buttons and an independent speed control" width="100%" />
 
 ### How to use it
 
