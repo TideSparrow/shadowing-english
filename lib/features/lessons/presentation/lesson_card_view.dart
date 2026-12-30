@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../settings/presentation/settings_provider.dart';
 import '../domain/intensive_lesson.dart';
 
 const List<String> lessonIllustrationAssets = <String>[
@@ -73,11 +74,21 @@ class LessonCardView extends StatelessWidget {
     required this.lesson,
     required this.card,
     required this.decorationAsset,
+    this.speakingExampleIndex,
+    this.loadingExampleIndex,
+    this.exampleSpeechRate = 1.0,
+    this.onToggleExampleSpeech,
+    this.onExampleSpeechRateChanged,
     super.key,
   });
   final IntensiveLesson lesson;
   final LessonCard card;
   final String decorationAsset;
+  final int? speakingExampleIndex;
+  final int? loadingExampleIndex;
+  final double exampleSpeechRate;
+  final ValueChanged<int>? onToggleExampleSpeech;
+  final ValueChanged<double>? onExampleSpeechRateChanged;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -312,6 +323,15 @@ class LessonCardView extends StatelessWidget {
               ),
             ),
           ),
+          if (card.examples.isNotEmpty &&
+              onExampleSpeechRateChanged != null) ...<Widget>[
+            const SizedBox(width: 8),
+            _ExampleSpeedButton(
+              rate: exampleSpeechRate,
+              green: card.kind == LessonCardKind.usage,
+              onSelected: onExampleSpeechRateChanged!,
+            ),
+          ],
         ],
       ),
       const SizedBox(height: 16),
@@ -320,10 +340,16 @@ class LessonCardView extends StatelessWidget {
         (int index) => Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: _ExampleMessage(
+            index: index,
             example: card.examples[index],
             focus: card.focus,
             reply: index.isOdd,
             green: card.kind == LessonCardKind.usage,
+            playing: speakingExampleIndex == index,
+            loading: loadingExampleIndex == index,
+            onToggleSpeech: onToggleExampleSpeech == null
+                ? null
+                : () => onToggleExampleSpeech!(index),
           ),
         ),
       ),
@@ -337,15 +363,23 @@ class LessonCardView extends StatelessWidget {
 
 class _ExampleMessage extends StatelessWidget {
   const _ExampleMessage({
+    required this.index,
     required this.example,
     required this.focus,
     required this.reply,
     required this.green,
+    required this.playing,
+    required this.loading,
+    this.onToggleSpeech,
   });
+  final int index;
   final LessonExample example;
   final String focus;
   final bool reply;
   final bool green;
+  final bool playing;
+  final bool loading;
+  final VoidCallback? onToggleSpeech;
 
   @override
   Widget build(BuildContext context) {
@@ -386,14 +420,37 @@ class _ExampleMessage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            if (example.situation.isNotEmpty) ...<Widget>[
-              Text(
-                example.situation,
-                style: const TextStyle(
-                  fontSize: 12,
-                  height: 1.5,
-                  color: _muted,
-                ),
+            if (example.situation.isNotEmpty ||
+                onToggleSpeech != null) ...<Widget>[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: example.situation.isNotEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              example.situation,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                height: 1.5,
+                                color: _muted,
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  if (onToggleSpeech != null) ...<Widget>[
+                    const SizedBox(width: 8),
+                    _ExamplePlayButton(
+                      index: index,
+                      playing: playing,
+                      loading: loading,
+                      green: green,
+                      onPressed: onToggleSpeech!,
+                    ),
+                  ],
+                ],
               ),
               const SizedBox(height: 5),
             ],
@@ -419,6 +476,172 @@ class _ExampleMessage extends StatelessWidget {
         bubble,
         if (reply) ...<Widget>[const SizedBox(width: 13), avatar],
       ],
+    );
+  }
+}
+
+class _ExamplePlayButton extends StatelessWidget {
+  const _ExamplePlayButton({
+    required this.index,
+    required this.playing,
+    required this.loading,
+    required this.green,
+    required this.onPressed,
+  });
+
+  final int index;
+  final bool playing;
+  final bool loading;
+  final bool green;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool activePlaying = playing && !loading;
+    final Color activeColor = green ? _green : const Color(0xFF367C05);
+    final Color borderColor = green
+        ? const Color(0xFFC2D1A2)
+        : const Color(0xFFE3CEA3);
+    final Color idleBg = green
+        ? const Color(0xFFE6EFE0)
+        : const Color(0xFFFFF5DF);
+    return Tooltip(
+      message: loading
+          ? '正在准备朗读…'
+          : activePlaying
+          ? '停止朗读例句'
+          : '朗读这句例句',
+      child: Material(
+        color: activePlaying ? activeColor : idleBg,
+        shape: StadiumBorder(
+          side: BorderSide(color: activePlaying ? activeColor : borderColor),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: Key('lesson-example-play-$index'),
+          onTap: loading ? null : onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (loading)
+                  const SizedBox(
+                    width: 13,
+                    height: 13,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: _ink,
+                    ),
+                  )
+                else
+                  Icon(
+                    activePlaying
+                        ? Icons.stop_rounded
+                        : Icons.play_arrow_rounded,
+                    size: 16,
+                    color: activePlaying ? Colors.white : _ink,
+                  ),
+                const SizedBox(width: 4),
+                Text(
+                  loading
+                      ? '加载中'
+                      : activePlaying
+                      ? '停止'
+                      : '播放',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: activePlaying ? Colors.white : _ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ExampleSpeedButton extends StatelessWidget {
+  const _ExampleSpeedButton({
+    required this.rate,
+    required this.green,
+    required this.onSelected,
+  });
+
+  final double rate;
+  final bool green;
+  final ValueChanged<double> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color borderColor = green
+        ? const Color(0xFFC2D1A2)
+        : const Color(0xFFE3CEA3);
+    final Color backgroundColor = green
+        ? const Color(0xFFF0F5E7)
+        : const Color(0xFFFFF7E4);
+    return PopupMenuButton<double>(
+      key: const Key('lesson-example-speed'),
+      tooltip: '调整对话例句朗读倍速',
+      initialValue: rate,
+      onSelected: onSelected,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      itemBuilder: (BuildContext context) => <PopupMenuEntry<double>>[
+        for (final double option in ttsRateOptions)
+          PopupMenuItem<double>(
+            value: option,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                SizedBox(
+                  width: 18,
+                  child: option == rate
+                      ? const Icon(Icons.check_rounded, size: 16, color: _green)
+                      : null,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '$option×',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: option == rate
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: _ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: borderColor),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(Icons.speed_rounded, size: 15, color: _muted),
+            const SizedBox(width: 4),
+            Text(
+              '$rate×',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: _ink,
+              ),
+            ),
+            const SizedBox(width: 2),
+            const Icon(Icons.arrow_drop_down_rounded, size: 16, color: _muted),
+          ],
+        ),
+      ),
     );
   }
 }

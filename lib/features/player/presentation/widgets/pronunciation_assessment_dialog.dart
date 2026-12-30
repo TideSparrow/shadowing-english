@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../constants/feature_flags.dart';
 import '../../../settings/data/pronunciation_credentials.dart';
+import '../../../settings/presentation/settings_provider.dart';
 import '../../../settings/presentation/widgets/pronunciation_help.dart';
 import '../../../settings/presentation/widgets/pronunciation_settings_card.dart';
 import '../../../shared/data/word_pronunciation_service.dart';
@@ -22,9 +23,24 @@ import '../../domain/pronunciation_assessment.dart';
 import '../../domain/pronunciation_feedback.dart';
 
 final Provider<WordPronunciationService> pronunciationFeedbackSpeechProvider =
-    Provider<WordPronunciationService>(
-      (Ref ref) => WordPronunciationService(offlineOnly: true),
-    );
+    Provider<WordPronunciationService>((Ref ref) {
+      final LearningSettingsState settings = ref.watch(
+        learningSettingsProvider,
+      );
+      if (settings.isUsingEdgeTts) {
+        return WordPronunciationService(
+          selectedEngine: edgeTtsEngineId,
+          selectedVoice: settings.ttsVoice,
+          selectedChineseVoice: settings.ttsChineseVoice,
+          selectedRate: settings.ttsRate,
+          autoFallbackToLocal: settings.ttsAutoFallbackToLocal,
+          edgeClient: ref.read(edgeTtsClientProvider),
+          onFallbackToLocal: () =>
+              ref.read(ttsFallbackEventProvider.notifier).notifyFallback(),
+        );
+      }
+      return WordPronunciationService(offlineOnly: true);
+    });
 
 Future<void> showPronunciationAssessmentDialog(
   BuildContext context, {

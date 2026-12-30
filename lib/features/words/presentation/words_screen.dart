@@ -177,7 +177,38 @@ class _WordsScreenState extends ConsumerState<WordsScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 10),
+                if (filtered.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 8),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(
+                          Icons.touch_app_rounded,
+                          size: 14,
+                          color: AppDesignTokens.textSecondary.withValues(
+                            alpha: 0.75,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '点击任意单词，可听发音并回看视频原句',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppDesignTokens.textSecondary.withValues(
+                                alpha: 0.85,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  const SizedBox(height: 8),
                 Expanded(
                   child: filtered.isEmpty
                       ? Center(
@@ -340,7 +371,7 @@ class _Metric extends StatelessWidget {
   );
 }
 
-class _WordCard extends ConsumerWidget {
+class _WordCard extends ConsumerStatefulWidget {
   const _WordCard({
     required this.entry,
     required this.onEdit,
@@ -350,117 +381,175 @@ class _WordCard extends ConsumerWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
+  @override
+  ConsumerState<_WordCard> createState() => _WordCardState();
+}
+
+class _WordCardState extends ConsumerState<_WordCard> {
+  bool _hovered = false;
+
   void _openDetails(BuildContext context) => unawaited(
     showDialog<void>(
       context: context,
-      builder: (BuildContext context) => WordDetailDialog(word: entry.word),
+      builder: (BuildContext context) =>
+          WordDetailDialog(word: widget.entry.word),
     ),
   );
 
+  String _formatPreviewDefinition(String raw) => raw
+      .replaceAll(r'\n', ' · ')
+      .replaceAll('\n', ' · ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final String translation =
-        entry.definitionCn ?? entry.offlineDefinitionCn ?? '暂无释义';
-    return DecoratedBox(
+  Widget build(BuildContext context) {
+    final WordEntry entry = widget.entry;
+    final String translation = _formatPreviewDefinition(
+      entry.definitionCn ?? entry.offlineDefinitionCn ?? '暂无释义',
+    );
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
       decoration: BoxDecoration(
-        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _hovered
+              ? AppDesignTokens.brandGreen.withValues(alpha: 0.55)
+              : Colors.black.withValues(alpha: 0.05),
+        ),
+        boxShadow: _hovered
+            ? <BoxShadow>[
+                BoxShadow(
+                  color: AppDesignTokens.brandGreen.withValues(alpha: 0.10),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : const <BoxShadow>[],
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => _openDetails(context),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      entry.word,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
+      child: Material(
+        color: _hovered ? const Color(0xFFF9FDF6) : Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(13),
+          mouseCursor: SystemMouseCursors.click,
+          hoverColor: AppDesignTokens.brandGreen.withValues(alpha: 0.04),
+          splashColor: AppDesignTokens.brandGreen.withValues(alpha: 0.10),
+          onHover: (bool hovered) {
+            if (_hovered != hovered) setState(() => _hovered = hovered);
+          },
+          onTap: () => _openDetails(context),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        entry.word,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                          color: _hovered
+                              ? AppDesignTokens.brandGreenDark
+                              : AppDesignTokens.textPrimary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      translation,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, height: 1.2),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                width: 66,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      '${entry.occurrenceCount} 次',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      '${entry.videoCount} 个视频',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppDesignTokens.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: entry.favorite ? '取消收藏' : '收藏单词',
-                onPressed: () => ref
-                    .read(wordBookProvider.notifier)
-                    .toggleFavorite(entry.word),
-                visualDensity: VisualDensity.compact,
-                icon: Icon(
-                  entry.favorite
-                      ? Icons.bookmark_rounded
-                      : Icons.bookmark_border_rounded,
-                ),
-              ),
-              PopupMenuButton<_WordAction>(
-                tooltip: '更多操作',
-                onSelected: (_WordAction action) {
-                  switch (action) {
-                    case _WordAction.details:
-                      _openDetails(context);
-                    case _WordAction.edit:
-                      onEdit();
-                    case _WordAction.delete:
-                      onDelete();
-                  }
-                },
-                itemBuilder: (BuildContext context) =>
-                    <PopupMenuEntry<_WordAction>>[
-                      const PopupMenuItem<_WordAction>(
-                        value: _WordAction.details,
-                        child: Text('查看详情'),
-                      ),
-                      const PopupMenuItem<_WordAction>(
-                        value: _WordAction.edit,
-                        child: Text('编辑'),
-                      ),
-                      const PopupMenuItem<_WordAction>(
-                        value: _WordAction.delete,
-                        child: Text('删除'),
+                      const SizedBox(height: 2),
+                      Text(
+                        translation,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          height: 1.25,
+                          color: AppDesignTokens.textSecondary,
+                        ),
                       ),
                     ],
-                icon: const Icon(
-                  Icons.more_vert_rounded,
-                  color: AppDesignTokens.textSecondary,
+                  ),
                 ),
-              ),
-            ],
+                SizedBox(
+                  width: 66,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        '${entry.occurrenceCount} 次',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        '${entry.videoCount} 个视频',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppDesignTokens.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: entry.favorite ? '取消收藏' : '收藏单词',
+                  onPressed: () => ref
+                      .read(wordBookProvider.notifier)
+                      .toggleFavorite(entry.word),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    entry.favorite
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                  ),
+                ),
+                PopupMenuButton<_WordAction>(
+                  tooltip: '更多操作',
+                  onSelected: (_WordAction action) {
+                    switch (action) {
+                      case _WordAction.details:
+                        _openDetails(context);
+                      case _WordAction.edit:
+                        widget.onEdit();
+                      case _WordAction.delete:
+                        widget.onDelete();
+                    }
+                  },
+                  itemBuilder: (BuildContext context) =>
+                      <PopupMenuEntry<_WordAction>>[
+                        const PopupMenuItem<_WordAction>(
+                          value: _WordAction.details,
+                          child: Text('查看详情'),
+                        ),
+                        const PopupMenuItem<_WordAction>(
+                          value: _WordAction.edit,
+                          child: Text('编辑'),
+                        ),
+                        const PopupMenuItem<_WordAction>(
+                          value: _WordAction.delete,
+                          child: Text('删除'),
+                        ),
+                      ],
+                  icon: const Icon(
+                    Icons.more_vert_rounded,
+                    color: AppDesignTokens.textSecondary,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 2),
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: _hovered
+                        ? AppDesignTokens.brandGreenDark
+                        : AppDesignTokens.textSecondary.withValues(alpha: 0.45),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

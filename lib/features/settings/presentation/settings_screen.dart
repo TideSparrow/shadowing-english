@@ -17,6 +17,7 @@ import 'settings_provider.dart';
 import 'widgets/pronunciation_settings_card.dart';
 import 'widgets/settings_rows.dart';
 import 'widgets/settings_section_navigation.dart';
+import 'widgets/tts_settings_widgets.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -32,9 +33,11 @@ class SettingsScreen extends ConsumerWidget {
     final AsyncValue<TtsEngineSnapshot> ttsEngines = ref.watch(
       ttsEngineSnapshotProvider,
     );
-    final AsyncValue<TtsVoiceSnapshot> ttsVoices = ref.watch(
-      ttsVoiceSnapshotProvider(settings.ttsEngine),
-    );
+    final AsyncValue<TtsVoiceSnapshot> ttsVoices = settings.isUsingEdgeTts
+        ? const AsyncValue<TtsVoiceSnapshot>.data(
+            TtsVoiceSnapshot(voices: <TtsVoiceOption>[]),
+          )
+        : ref.watch(ttsVoiceSnapshotProvider(settings.ttsEngine));
     final AppUpdateState updateState = ref.watch(appUpdateProvider);
     final AsyncValue<String> appVersion = ref.watch(appVersionProvider);
     ref.listen<AppUpdateState>(appUpdateProvider, (
@@ -229,25 +232,41 @@ class SettingsScreen extends ConsumerWidget {
                       .setReminder(value: value);
                 },
               ),
-              _TtsEngineRow(
-                selectedEngine: settings.ttsEngine,
-                snapshot: ttsEngines.value,
-                isLoading: ttsEngines.isLoading,
-                onChanged: (String? value) {
-                  if (value == null) {
-                    return;
-                  }
-                  ref
-                      .read(learningSettingsProvider.notifier)
-                      .setTtsEngine(value);
-                },
+            ],
+          ),
+          SettingsSection.group(
+            title: '朗读语音',
+            icon: Icons.volume_up_rounded,
+            children: <Widget>[
+              TtsEngineModeSelector(
+                isEdgeSelected: settings.isUsingEdgeTts,
+                onSelectEdge: () => ref
+                    .read(learningSettingsProvider.notifier)
+                    .setTtsEngine(edgeTtsEngineId),
+                onSelectLocal: () => ref
+                    .read(learningSettingsProvider.notifier)
+                    .setTtsEngine(''),
               ),
+              if (!settings.isUsingEdgeTts)
+                _TtsEngineRow(
+                  selectedEngine: settings.ttsEngine,
+                  snapshot: ttsEngines.value,
+                  isLoading: ttsEngines.isLoading,
+                  onChanged: (String? value) {
+                    if (value == null) {
+                      return;
+                    }
+                    ref
+                        .read(learningSettingsProvider.notifier)
+                        .setTtsEngine(value);
+                  },
+                ),
               _TtsVoiceRow(
                 selectedEngine: settings.ttsEngine,
                 selectedVoice: settings.ttsVoice,
                 selectedRate: settings.ttsRate,
                 snapshot: ttsVoices.value,
-                isLoading: ttsVoices.isLoading,
+                isLoading: !settings.isUsingEdgeTts && ttsVoices.isLoading,
                 onChanged: (String? value) {
                   if (value == null) {
                     return;
@@ -257,12 +276,34 @@ class SettingsScreen extends ConsumerWidget {
                       .setTtsVoice(value);
                 },
               ),
+              if (settings.isUsingEdgeTts)
+                EdgeTtsChineseVoiceRow(
+                  selectedVoice: settings.ttsChineseVoice,
+                  selectedRate: settings.ttsRate,
+                  onChanged: (String? value) {
+                    if (value == null) return;
+                    ref
+                        .read(learningSettingsProvider.notifier)
+                        .setTtsChineseVoice(value);
+                  },
+                ),
               _TtsRateRow(
                 value: settings.ttsRate,
                 onChanged: (double value) => ref
                     .read(learningSettingsProvider.notifier)
                     .setTtsRate(value),
               ),
+              if (settings.isUsingEdgeTts) ...<Widget>[
+                _SwitchRow(
+                  title: '断网自动回退本地语音',
+                  description: '网络不可用或超时时，自动改用系统本地语音朗读，不中断学习。',
+                  value: settings.ttsAutoFallbackToLocal,
+                  onChanged: (bool value) => ref
+                      .read(learningSettingsProvider.notifier)
+                      .setTtsAutoFallbackToLocal(value: value),
+                ),
+                const EdgeTtsCacheRow(),
+              ],
             ],
           ),
           SettingsSection.group(
@@ -966,11 +1007,19 @@ class _TtsVoiceRowState extends ConsumerState<_TtsVoiceRow> {
       await _speech!.speak('Hello! I have three projects to finish today.');
     } catch (_) {
       if (mounted && version == _previewVersion) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('试听失败，请检查设备是否已安装所选英语音色。')));
+        final bool isEdge = widget.selectedEngine == edgeTtsEngineId;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isEdge ? '在线试听失败，请检查网络连接。' : '试听失败，请检查设备是否已安装所选英语音色。',
+            ),
+          ),
+        );
       }
     } finally {
+      if (mounted && widget.selectedEngine == edgeTtsEngineId) {
+        ref.invalidate(edgeTtsCacheStatsProvider);
+      }
       if (mounted && version == _previewVersion) {
         _speech = null;
         setState(() => _previewing = false);
@@ -987,15 +1036,26 @@ class _TtsVoiceRowState extends ConsumerState<_TtsVoiceRow> {
 
   @override
   Widget build(BuildContext context) {
-    final List<TtsVoiceOption> voices =
-        widget.snapshot?.voices ?? const <TtsVoiceOption>[];
+    final bool isEdge = widget.selectedEngine == edgeTtsEngineId;
+    final List<TtsVoiceOption> voices = isEdge
+        ? edgeEnglishVoices
+              .map(
+                (EdgeTtsVoiceOption voice) =>
+                    TtsVoiceOption(id: voice.id, label: voice.label),
+              )
+              .toList(growable: false)
+        : (widget.snapshot?.voices ?? const <TtsVoiceOption>[]);
     final bool hasSelected = voices.any(
       (TtsVoiceOption voice) => voice.id == widget.selectedVoice,
     );
-    final String value = hasSelected ? widget.selectedVoice : '';
+    final String value = isEdge
+        ? resolveEdgeEnglishVoice(widget.selectedVoice)
+        : (hasSelected ? widget.selectedVoice : '');
     final Widget title = SettingsTitleBlock(
       title: '英语朗读音色',
-      description: widget.isLoading ? '正在读取当前引擎的英语音色。' : '选择后可试听，使用下方设置的朗读速度。',
+      description: isEdge
+          ? '用于查词、单词本、短语、复习与英文字幕朗读；选择后可试听。'
+          : (widget.isLoading ? '正在读取当前引擎的英语音色。' : '选择后可试听，使用下方设置的朗读速度。'),
     );
     final Widget dropdown = DecoratedBox(
       decoration: BoxDecoration(
@@ -1015,10 +1075,11 @@ class _TtsVoiceRowState extends ConsumerState<_TtsVoiceRow> {
               color: Color(0xFF53625A),
             ),
             items: <DropdownMenuItem<String>>[
-              const DropdownMenuItem<String>(
-                value: '',
-                child: Text('自动选择（优先高质量）'),
-              ),
+              if (!isEdge)
+                const DropdownMenuItem<String>(
+                  value: '',
+                  child: Text('自动选择（优先高质量）'),
+                ),
               for (final TtsVoiceOption voice in voices)
                 DropdownMenuItem<String>(
                   value: voice.id,

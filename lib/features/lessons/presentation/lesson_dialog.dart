@@ -81,6 +81,10 @@ class _LessonDialogState extends ConsumerState<LessonDialog> {
   bool _saved = false;
   bool _saving = false;
   bool _speaking = false;
+  bool _speechLoading = false;
+  int? _speakingExampleIndex;
+  bool _exampleSpeechLoading = false;
+  double? _exampleSpeechRate;
   bool _showScript = false;
   int _card = 0;
   int _segment = -1;
@@ -131,6 +135,7 @@ class _LessonDialogState extends ConsumerState<LessonDialog> {
           _saved = true;
           _loading = false;
         });
+        _prefetchCurrentExamples();
         return;
       }
       if (!canGenerateLesson(ref.read(learningSettingsProvider))) {
@@ -166,6 +171,7 @@ class _LessonDialogState extends ConsumerState<LessonDialog> {
           );
       if (!mounted || _cancel.isCancelled) return;
       setState(() => _lesson = lesson);
+      _prefetchCurrentExamples();
       await _save();
     } catch (error) {
       if (mounted) {
@@ -210,6 +216,9 @@ class _LessonDialogState extends ConsumerState<LessonDialog> {
     if (mounted) {
       setState(() {
         _speaking = false;
+        _speechLoading = false;
+        _speakingExampleIndex = null;
+        _exampleSpeechLoading = false;
         _segment = -1;
       });
     }
@@ -221,9 +230,15 @@ class _LessonDialogState extends ConsumerState<LessonDialog> {
   }
 
   Future<void> _toggleSpeech() async {
+    if (_speaking && _speechLoading) return;
     if (_speaking) return _stopSpeech();
     final int session = ++_speechSession;
-    setState(() => _speaking = true);
+    setState(() {
+      _speaking = true;
+      _speechLoading = true;
+      _speakingExampleIndex = null;
+      _exampleSpeechLoading = false;
+    });
     try {
       await _narrator.play(
         lesson: _lesson!,
@@ -239,6 +254,10 @@ class _LessonDialogState extends ConsumerState<LessonDialog> {
             _segment = segment;
           });
         },
+        onPlaybackStart: () {
+          if (!mounted || session != _speechSession || !_speechLoading) return;
+          setState(() => _speechLoading = false);
+        },
       );
     } catch (_) {
       if (mounted && session == _speechSession) _message('设备朗读不可用，请检查系统中英文语音。');
@@ -246,16 +265,82 @@ class _LessonDialogState extends ConsumerState<LessonDialog> {
       if (mounted && session == _speechSession) {
         setState(() {
           _speaking = false;
+          _speechLoading = false;
           _segment = -1;
         });
       }
     }
   }
 
+  double _currentExampleSpeechRate() =>
+      _exampleSpeechRate ??
+      ref.read(lessonSpeechRateProvider) ??
+      ref.read(learningSettingsProvider).ttsRate;
+
+  void _prefetchCurrentExamples() {
+    final IntensiveLesson? lesson = _lesson;
+    if (lesson == null || _card < 0 || _card >= lesson.cards.length) return;
+    final double rate = _currentExampleSpeechRate();
+    for (final LessonExample example in lesson.cards[_card].examples) {
+      final String text = example.english.trim();
+      if (text.isNotEmpty) {
+        unawaited(_narrator.prefetchText(text: text, rate: rate));
+      }
+    }
+  }
+
+  Future<void> _toggleExampleSpeech(int index) async {
+    if (_speakingExampleIndex == index && _exampleSpeechLoading) return;
+    if (_speakingExampleIndex == index) return _stopSpeech();
+    final IntensiveLesson? lesson = _lesson;
+    if (lesson == null ||
+        index < 0 ||
+        index >= lesson.cards[_card].examples.length) {
+      return;
+    }
+    final String text = lesson.cards[_card].examples[index].english.trim();
+    if (text.isEmpty) return;
+    final int session = ++_speechSession;
+    setState(() {
+      _speaking = false;
+      _speechLoading = false;
+      _segment = -1;
+      _speakingExampleIndex = index;
+      _exampleSpeechLoading = true;
+    });
+    try {
+      await _narrator.speakText(
+        text: text,
+        rate: _currentExampleSpeechRate(),
+        onPlaybackStart: () {
+          if (!mounted || session != _speechSession || !_exampleSpeechLoading) {
+            return;
+          }
+          setState(() => _exampleSpeechLoading = false);
+        },
+      );
+    } catch (_) {
+      if (mounted && session == _speechSession) _message('设备朗读不可用，请检查系统中英文语音。');
+    } finally {
+      if (mounted && session == _speechSession) {
+        setState(() {
+          _speakingExampleIndex = null;
+          _exampleSpeechLoading = false;
+        });
+      }
+    }
+  }
+
+  void _setExampleSpeechRate(double rate) {
+    setState(() => _exampleSpeechRate = rate);
+    _prefetchCurrentExamples();
+  }
+
   void _selectCard(int card) {
     unawaited(_stopSpeech());
     setState(() => _card = card);
     if (_scroll.hasClients) _scroll.jumpTo(0);
+    _prefetchCurrentExamples();
   }
 
   Future<void> _setSpeechRate(double value) async {
@@ -458,6 +543,21 @@ class _LessonDialogState extends ConsumerState<LessonDialog> {
                             lesson: lesson,
                             card: lesson.cards[_card],
                             decorationAsset: _illustrations[_card],
+                            speakingExampleIndex: _speakingExampleIndex,
+                            loadingExampleIndex: _exampleSpeechLoading
+                                ? _speakingExampleIndex
+                                : null,
+                            exampleSpeechRate:
+                                _exampleSpeechRate ??
+                                ref.watch(lessonSpeechRateProvider) ??
+                                ref.watch(
+                                  learningSettingsProvider.select(
+                                    (LearningSettingsState settings) =>
+                                        settings.ttsRate,
+                                  ),
+                                ),
+                            onToggleExampleSpeech: _toggleExampleSpeech,
+                            onExampleSpeechRateChanged: _setExampleSpeechRate,
                           ),
                           const SizedBox(height: 18),
                           TextButton.icon(
@@ -532,16 +632,31 @@ class _LessonDialogState extends ConsumerState<LessonDialog> {
                       if (lesson != null)
                         FilledButton.icon(
                           key: const Key('lesson-speak'),
-                          onPressed: _toggleSpeech,
+                          onPressed: _speechLoading ? null : _toggleSpeech,
                           style: FilledButton.styleFrom(
                             backgroundColor: const Color(0xFF367C05),
                           ),
-                          icon: Icon(
-                            _speaking
-                                ? Icons.stop_rounded
-                                : Icons.volume_up_rounded,
+                          icon: _speechLoading
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Icon(
+                                  _speaking
+                                      ? Icons.stop_rounded
+                                      : Icons.volume_up_rounded,
+                                ),
+                          label: Text(
+                            _speechLoading
+                                ? '加载中…'
+                                : _speaking
+                                ? '停止讲解'
+                                : '播放讲解',
                           ),
-                          label: Text(_speaking ? '停止讲解' : '播放讲解'),
                         ),
                       if (widget.canOpenSource)
                         OutlinedButton.icon(

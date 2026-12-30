@@ -11,6 +11,7 @@ import '../../settings/presentation/settings_provider.dart';
 import '../../shared/data/word_lookup_service.dart';
 import '../../shared/domain/word_lookup_entry.dart';
 import 'full_transcript_reader.dart';
+import 'player_backend.dart';
 import 'transcript_reader_session.dart';
 
 Future<bool> maybeRunTranscriptReaderWindow() async {
@@ -24,6 +25,7 @@ Future<bool> maybeRunTranscriptReaderWindow() async {
   );
   if (arguments?['type'] != transcriptReaderWindowType) return false;
 
+  initializeVideoPlayerBackend();
   final TranscriptReaderSnapshot snapshot = TranscriptReaderSnapshot.fromJson(
     arguments!['snapshot'] as Map<dynamic, dynamic>,
   );

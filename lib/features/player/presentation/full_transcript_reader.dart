@@ -347,6 +347,13 @@ class _FullTranscriptReaderScreenState
         final List<String> tokens = transcriptReaderTokens(line);
         if (text.isEmpty || tokens.isEmpty) continue;
 
+        if (lineIndex + 1 < lines.length) {
+          final String nextText = lines[lineIndex + 1].english.trim();
+          if (nextText.isNotEmpty) {
+            unawaited(pronunciation.prefetch(nextText));
+          }
+        }
+
         await Future.wait<void>(<Future<void>>[
           pronunciation.speak(text),
           _trackNarratedWords(

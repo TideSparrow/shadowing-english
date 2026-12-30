@@ -35,6 +35,7 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+      container.read(learningSettingsProvider.notifier).setTtsEngine('');
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -170,6 +171,7 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+      container.read(learningSettingsProvider.notifier).setTtsEngine('');
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -231,27 +233,32 @@ void main() {
     tester.view.physicalSize = const Size(1366, 1024);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final ProviderContainer container = ProviderContainer(
+      overrides: <Override>[
+        ttsEngineSnapshotProvider.overrideWith(
+          (Ref ref) async => const TtsEngineSnapshot(
+            defaultEngine: '',
+            engines: <TtsEngineOption>[],
+          ),
+        ),
+        ttsVoiceSnapshotProvider('').overrideWith(
+          (Ref ref) async =>
+              const TtsVoiceSnapshot(voices: <TtsVoiceOption>[]),
+        ),
+        wordPronunciationServiceProvider.overrideWithValue(
+          WordPronunciationService(
+            speakOverride: (_) async {
+              throw const WordPronunciationException();
+            },
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(learningSettingsProvider.notifier).setTtsEngine('');
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: <Override>[
-          ttsEngineSnapshotProvider.overrideWith(
-            (Ref ref) async => const TtsEngineSnapshot(
-              defaultEngine: '',
-              engines: <TtsEngineOption>[],
-            ),
-          ),
-          ttsVoiceSnapshotProvider('').overrideWith(
-            (Ref ref) async =>
-                const TtsVoiceSnapshot(voices: <TtsVoiceOption>[]),
-          ),
-          wordPronunciationServiceProvider.overrideWithValue(
-            WordPronunciationService(
-              speakOverride: (_) async {
-                throw const WordPronunciationException();
-              },
-            ),
-          ),
-        ],
+      UncontrolledProviderScope(
+        container: container,
         child: const MaterialApp(home: SettingsScreen()),
       ),
     );

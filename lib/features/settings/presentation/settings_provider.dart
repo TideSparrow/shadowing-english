@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce/hive.dart';
 
+import '../../shared/data/edge_tts_voices.dart';
 import '../../shared/domain/subtitle_letter_case.dart';
 
 export '../../shared/domain/subtitle_letter_case.dart'
@@ -161,7 +163,11 @@ class LearningSettingsState {
     required this.generateBilingualAsrSubtitles,
     required this.ttsEngine,
     required this.ttsVoice,
+    required this.ttsChineseVoice,
     required this.ttsRate,
+    required this.ttsAutoFallbackToLocal,
+    required this.ttsEngineMigrated,
+    required this.hasDismissedEdgeTtsUpgradePrompt,
   });
 
   factory LearningSettingsState.defaults() {
@@ -169,6 +175,7 @@ class LearningSettingsState {
         translationProviderPresets['OpenAI']!;
     final TranslationProviderPreset defaultAsrPreset =
         asrProviderPresets['阿里云百炼']!;
+    const bool useEdgeByDefault = !kIsWeb;
     return LearningSettingsState(
       subtitleMode: '双语',
       playbackSpeed: '0.8×',
@@ -193,9 +200,13 @@ class LearningSettingsState {
       asrModel: defaultAsrPreset.model,
       useCustomAsrEndpoint: false,
       generateBilingualAsrSubtitles: true,
-      ttsEngine: '',
-      ttsVoice: '',
+      ttsEngine: useEdgeByDefault ? edgeTtsEngineId : '',
+      ttsVoice: useEdgeByDefault ? defaultEdgeEnglishVoice : '',
+      ttsChineseVoice: defaultEdgeChineseVoice,
       ttsRate: 0.75,
+      ttsAutoFallbackToLocal: true,
+      ttsEngineMigrated: true,
+      hasDismissedEdgeTtsUpgradePrompt: true,
     );
   }
 
@@ -225,7 +236,16 @@ class LearningSettingsState {
   final bool generateBilingualAsrSubtitles;
   final String ttsEngine;
   final String ttsVoice;
+  final String ttsChineseVoice;
   final double ttsRate;
+  final bool ttsAutoFallbackToLocal;
+  final bool ttsEngineMigrated;
+  final bool hasDismissedEdgeTtsUpgradePrompt;
+
+  bool get isUsingEdgeTts => !kIsWeb && ttsEngine == edgeTtsEngineId;
+
+  bool get shouldShowEdgeTtsUpgradePrompt =>
+      !kIsWeb && !hasDismissedEdgeTtsUpgradePrompt && !isUsingEdgeTts;
 
   LearningSettingsState copyWith({
     String? subtitleMode,
@@ -254,7 +274,11 @@ class LearningSettingsState {
     bool? generateBilingualAsrSubtitles,
     String? ttsEngine,
     String? ttsVoice,
+    String? ttsChineseVoice,
     double? ttsRate,
+    bool? ttsAutoFallbackToLocal,
+    bool? ttsEngineMigrated,
+    bool? hasDismissedEdgeTtsUpgradePrompt,
   }) {
     return LearningSettingsState(
       subtitleMode: subtitleMode ?? this.subtitleMode,
@@ -290,7 +314,14 @@ class LearningSettingsState {
           generateBilingualAsrSubtitles ?? this.generateBilingualAsrSubtitles,
       ttsEngine: ttsEngine ?? this.ttsEngine,
       ttsVoice: ttsVoice ?? this.ttsVoice,
+      ttsChineseVoice: ttsChineseVoice ?? this.ttsChineseVoice,
       ttsRate: ttsRate ?? this.ttsRate,
+      ttsAutoFallbackToLocal:
+          ttsAutoFallbackToLocal ?? this.ttsAutoFallbackToLocal,
+      ttsEngineMigrated: ttsEngineMigrated ?? this.ttsEngineMigrated,
+      hasDismissedEdgeTtsUpgradePrompt:
+          hasDismissedEdgeTtsUpgradePrompt ??
+          this.hasDismissedEdgeTtsUpgradePrompt,
     );
   }
 
@@ -379,6 +410,21 @@ class LearningSettingsNotifier extends Notifier<LearningSettingsState> {
     try {
       final Map<String, dynamic> json = jsonDecode(raw) as Map<String, dynamic>;
       final String? asrProvider = _asrProviderOrNull(json['asrProvider']);
+      final bool isExistingPreEdgeUser = json['ttsEngineMigrated'] != true;
+      final String savedEngine =
+          (json['ttsEngine'] as String?)?.trim() ?? '';
+      final String savedVoice = (json['ttsVoice'] as String?)?.trim() ?? '';
+      final String effectiveTtsEngine = isExistingPreEdgeUser
+          ? savedEngine
+          : (kIsWeb && savedEngine == edgeTtsEngineId ? '' : savedEngine);
+      final String effectiveTtsVoice = isExistingPreEdgeUser
+          ? savedVoice
+          : (effectiveTtsEngine == edgeTtsEngineId
+                ? resolveEdgeEnglishVoice(savedVoice)
+                : savedVoice);
+      final bool dismissedPrompt = isExistingPreEdgeUser
+          ? (kIsWeb || effectiveTtsEngine == edgeTtsEngineId)
+          : (_boolOrNull(json['hasDismissedEdgeTtsUpgradePrompt']) ?? true);
       return defaults.copyWith(
         subtitleMode: _stringOrNull(json['subtitleMode']),
         subtitleLetterCase:
@@ -422,9 +468,16 @@ class LearningSettingsNotifier extends Notifier<LearningSettingsState> {
         generateBilingualAsrSubtitles: _boolOrNull(
           json['generateBilingualAsrSubtitles'],
         ),
-        ttsEngine: _stringOrNull(json['ttsEngine']),
-        ttsVoice: _stringOrNull(json['ttsVoice']),
+        ttsEngine: effectiveTtsEngine,
+        ttsVoice: effectiveTtsVoice,
+        ttsChineseVoice: resolveEdgeChineseVoice(
+          _stringOrNull(json['ttsChineseVoice']) ?? defaultEdgeChineseVoice,
+        ),
         ttsRate: _doubleOrNull(json['ttsRate']),
+        ttsAutoFallbackToLocal:
+            _boolOrNull(json['ttsAutoFallbackToLocal']) ?? true,
+        ttsEngineMigrated: true,
+        hasDismissedEdgeTtsUpgradePrompt: dismissedPrompt,
       );
     } catch (_) {
       return defaults;
@@ -628,12 +681,50 @@ class LearningSettingsNotifier extends Notifier<LearningSettingsState> {
   }
 
   void setTtsEngine(String value) {
-    state = state.copyWith(ttsEngine: value.trim(), ttsVoice: '');
+    final String normalized = value.trim();
+    final String nextVoice = normalized == edgeTtsEngineId
+        ? resolveEdgeEnglishVoice(state.ttsVoice)
+        : '';
+    state = state.copyWith(
+      ttsEngine: normalized,
+      ttsVoice: nextVoice,
+      ttsEngineMigrated: true,
+      hasDismissedEdgeTtsUpgradePrompt: true,
+    );
     _persist();
   }
 
   void setTtsVoice(String value) {
     state = state.copyWith(ttsVoice: value.trim());
+    _persist();
+  }
+
+  void setTtsChineseVoice(String value) {
+    state = state.copyWith(ttsChineseVoice: resolveEdgeChineseVoice(value));
+    _persist();
+  }
+
+  void setTtsAutoFallbackToLocal({required bool value}) {
+    state = state.copyWith(ttsAutoFallbackToLocal: value);
+    _persist();
+  }
+
+  void dismissEdgeTtsUpgradePrompt() {
+    state = state.copyWith(
+      ttsEngineMigrated: true,
+      hasDismissedEdgeTtsUpgradePrompt: true,
+    );
+    _persist();
+  }
+
+  void switchToEdgeTtsFromPrompt() {
+    state = state.copyWith(
+      ttsEngine: kIsWeb ? '' : edgeTtsEngineId,
+      ttsVoice: kIsWeb ? '' : defaultEdgeEnglishVoice,
+      ttsChineseVoice: resolveEdgeChineseVoice(state.ttsChineseVoice),
+      ttsEngineMigrated: true,
+      hasDismissedEdgeTtsUpgradePrompt: true,
+    );
     _persist();
   }
 
@@ -682,7 +773,12 @@ class LearningSettingsNotifier extends Notifier<LearningSettingsState> {
           'generateBilingualAsrSubtitles': state.generateBilingualAsrSubtitles,
           'ttsEngine': state.ttsEngine,
           'ttsVoice': state.ttsVoice,
+          'ttsChineseVoice': state.ttsChineseVoice,
           'ttsRate': state.ttsRate,
+          'ttsAutoFallbackToLocal': state.ttsAutoFallbackToLocal,
+          'ttsEngineMigrated': state.ttsEngineMigrated,
+          'hasDismissedEdgeTtsUpgradePrompt':
+              state.hasDismissedEdgeTtsUpgradePrompt,
         }),
       ),
     );

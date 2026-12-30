@@ -6,6 +6,46 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 import '../../settings/presentation/settings_provider.dart';
+import 'edge_tts_client.dart';
+import 'edge_tts_voices.dart';
+
+export 'edge_tts_client.dart' show EdgeTtsCacheStats, EdgeTtsClient;
+export 'edge_tts_voices.dart';
+
+final Provider<EdgeTtsClient> edgeTtsClientProvider = Provider<EdgeTtsClient>((
+  Ref ref,
+) {
+  final EdgeTtsClient client = createEdgeTtsClient();
+  ref.onDispose(() => unawaited(client.dispose()));
+  return client;
+});
+
+final FutureProvider<EdgeTtsCacheStats> edgeTtsCacheStatsProvider =
+    FutureProvider.autoDispose<EdgeTtsCacheStats>((Ref ref) {
+      return ref.read(edgeTtsClientProvider).getCacheStats();
+    });
+
+class TtsFallbackEventNotifier extends Notifier<int> {
+  DateTime? _lastNotifiedAt;
+
+  @override
+  int build() => 0;
+
+  void notifyFallback() {
+    final DateTime now = DateTime.now();
+    if (_lastNotifiedAt != null &&
+        now.difference(_lastNotifiedAt!) < const Duration(seconds: 30)) {
+      return;
+    }
+    _lastNotifiedAt = now;
+    state = state + 1;
+  }
+}
+
+final NotifierProvider<TtsFallbackEventNotifier, int> ttsFallbackEventProvider =
+    NotifierProvider<TtsFallbackEventNotifier, int>(
+      TtsFallbackEventNotifier.new,
+    );
 
 final Provider<WordPronunciationService> wordPronunciationServiceProvider =
     Provider<WordPronunciationService>((Ref ref) {
@@ -15,7 +55,12 @@ final Provider<WordPronunciationService> wordPronunciationServiceProvider =
       return WordPronunciationService(
         selectedEngine: settings.ttsEngine,
         selectedVoice: settings.ttsVoice,
+        selectedChineseVoice: settings.ttsChineseVoice,
         selectedRate: settings.ttsRate,
+        autoFallbackToLocal: settings.ttsAutoFallbackToLocal,
+        edgeClient: ref.read(edgeTtsClientProvider),
+        onFallbackToLocal: () =>
+            ref.read(ttsFallbackEventProvider.notifier).notifyFallback(),
       );
     });
 
@@ -55,26 +100,49 @@ class WordPronunciationService {
     this.stopOverride,
     this.selectedEngine = '',
     this.selectedVoice = '',
+    this.selectedChineseVoice = defaultEdgeChineseVoice,
     this.selectedRate = _defaultPronunciationSpeechRate,
     this.offlineOnly = false,
+    this.autoFallbackToLocal = true,
+    this.onFallbackToLocal,
     WordPronunciationTtsClient? ttsClient,
-  }) : _ttsClient = ttsClient ?? WordPronunciationTtsClient();
+    EdgeTtsClient? edgeClient,
+  }) : _ttsClient = ttsClient ?? WordPronunciationTtsClient(),
+       _edgeClient = edgeClient;
 
   final Future<void> Function(String text)? speakOverride;
   final Future<void> Function()? stopOverride;
   final String selectedEngine;
   final String selectedVoice;
+  final String selectedChineseVoice;
   final double selectedRate;
   final bool offlineOnly;
+  final bool autoFallbackToLocal;
+  final VoidCallback? onFallbackToLocal;
   final WordPronunciationTtsClient _ttsClient;
+  final EdgeTtsClient? _edgeClient;
+
+  bool get _shouldUseEdge =>
+      !offlineOnly &&
+      selectedEngine == edgeTtsEngineId &&
+      (_edgeClient?.isSupported ?? false);
+
+  String _resolveEdgeVoice(String language) {
+    if (language.toLowerCase().startsWith('zh')) {
+      return resolveEdgeChineseVoice(selectedChineseVoice);
+    }
+    return resolveEdgeEnglishVoice(selectedVoice);
+  }
 
   Future<void> speak(
     String text, {
     String language = 'en-US',
     Duration speechTimeout = const Duration(seconds: 8),
     double? rate,
+    VoidCallback? onPlaybackStart,
   }) async {
     if (speakOverride != null) {
+      onPlaybackStart?.call();
       await speakOverride!(text);
       return;
     }
@@ -82,6 +150,35 @@ class WordPronunciationService {
     final String normalizedText = text.trim();
     if (normalizedText.isEmpty) {
       return;
+    }
+
+    final double effectiveRate = rate ?? selectedRate;
+    if (_shouldUseEdge) {
+      try {
+        await _edgeClient!.speak(
+          normalizedText,
+          voice: _resolveEdgeVoice(language),
+          rate: effectiveRate,
+          speechTimeout: speechTimeout,
+          onPlaybackStart: onPlaybackStart,
+        );
+        return;
+      } catch (_) {
+        if (!autoFallbackToLocal) {
+          throw const WordPronunciationException(
+            '在线神经语音朗读失败，请检查网络或切换为系统本地语音。',
+          );
+        }
+        onFallbackToLocal?.call();
+        onPlaybackStart?.call();
+        await _ttsClient.speakText(
+          normalizedText,
+          language: language,
+          rate: effectiveRate,
+          speechTimeout: speechTimeout,
+        );
+        return;
+      }
     }
 
     final Future<void> Function(
@@ -95,13 +192,33 @@ class WordPronunciationService {
     speakText = offlineOnly
         ? _ttsClient.speakOfflineText
         : _ttsClient.speakText;
+    onPlaybackStart?.call();
     await speakText(
       normalizedText,
       language: language,
-      engine: selectedEngine,
-      voice: language.startsWith('en') ? selectedVoice : '',
-      rate: rate ?? selectedRate,
+      engine: selectedEngine == edgeTtsEngineId ? '' : selectedEngine,
+      voice: language.startsWith('en') && selectedEngine != edgeTtsEngineId
+          ? selectedVoice
+          : '',
+      rate: effectiveRate,
       speechTimeout: speechTimeout,
+    );
+  }
+
+  Future<void> prefetch(
+    String text, {
+    String language = 'en-US',
+    double? rate,
+  }) async {
+    if (speakOverride != null || !_shouldUseEdge) {
+      return;
+    }
+    final String normalizedText = text.trim();
+    if (normalizedText.isEmpty) return;
+    await _edgeClient!.prefetch(
+      normalizedText,
+      voice: _resolveEdgeVoice(language),
+      rate: rate ?? selectedRate,
     );
   }
 
@@ -109,6 +226,9 @@ class WordPronunciationService {
     if (stopOverride != null) {
       await stopOverride!();
       return;
+    }
+    if (_edgeClient != null) {
+      await _edgeClient.stop();
     }
     await _ttsClient.stop();
   }

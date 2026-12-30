@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,8 @@ import '../../library/presentation/widgets/library_course_poster.dart';
 import '../../navigation/presentation/navigation_destination.dart';
 import '../../phrases/presentation/phrase_book_provider.dart';
 import '../../player/presentation/learning_resume_provider.dart';
+import '../../settings/presentation/settings_provider.dart';
+import '../../settings/presentation/widgets/edge_tts_upgrade_dialog.dart';
 import '../../shared/presentation/app_loading_overlay.dart';
 import '../../shared/presentation/pad/app_design_tokens.dart';
 import '../../shared/presentation/pad/pad_scaffold.dart';
@@ -27,6 +31,19 @@ class PadHomeScreen extends ConsumerStatefulWidget {
 
 class _PadHomeScreenState extends ConsumerState<PadHomeScreen> {
   bool _isOpeningEpisode = false;
+  bool _checkedEdgeTtsUpgradePrompt = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _checkedEdgeTtsUpgradePrompt) return;
+      _checkedEdgeTtsUpgradePrompt = true;
+      if (ref.read(learningSettingsProvider).shouldShowEdgeTtsUpgradePrompt) {
+        unawaited(showEdgeTtsUpgradeDialog(context));
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

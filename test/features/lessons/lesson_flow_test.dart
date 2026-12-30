@@ -90,7 +90,10 @@ class _Store extends LessonStore {
 
 class _RateClient extends WordPronunciationTtsClient {
   final List<double> rates = <double>[];
+  final List<String> texts = <String>[];
+  final List<String> languages = <String>[];
   final Completer<void> first = Completer<void>();
+  bool holdFirst = true;
 
   @override
   Future<void> speakText(
@@ -102,11 +105,58 @@ class _RateClient extends WordPronunciationTtsClient {
     Duration speechTimeout = const Duration(seconds: 8),
   }) async {
     rates.add(rate);
-    if (rates.length == 1) await first.future;
+    texts.add(text);
+    languages.add(language);
+    if (holdFirst && rates.length == 1) await first.future;
   }
 
   @override
   Future<void> stop() async {}
+}
+
+class _SlowEdgeClient implements EdgeTtsClient {
+  int speakCalls = 0;
+  final List<String> prefetched = <String>[];
+  final Completer<void> readyToPlay = Completer<void>();
+  final Completer<void> finishPlayback = Completer<void>();
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<void> speak(
+    String text, {
+    required String voice,
+    required double rate,
+    Duration speechTimeout = const Duration(seconds: 10),
+    void Function()? onPlaybackStart,
+  }) async {
+    speakCalls++;
+    await readyToPlay.future;
+    onPlaybackStart?.call();
+    await finishPlayback.future;
+  }
+
+  @override
+  Future<void> prefetch(
+    String text, {
+    required String voice,
+    required double rate,
+  }) async {
+    prefetched.add(text);
+  }
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<EdgeTtsCacheStats> getCacheStats() async => EdgeTtsCacheStats.empty;
+
+  @override
+  Future<void> clearCache() async {}
+
+  @override
+  Future<void> dispose() async {}
 }
 
 void main() {
@@ -334,6 +384,95 @@ void main() {
       expect(client.rates, isNotEmpty);
       expect(client.rates, everyElement(1.25));
       expect(service.requests, 0);
+    },
+  );
+
+  testWidgets(
+    'dialogue examples support independent playback and speed selection',
+    (WidgetTester tester) async {
+      final _RateClient client = _RateClient()..holdFirst = false;
+      await host(
+        tester,
+        saved: true,
+        voice: WordPronunciationService(ttsClient: client),
+      );
+      final LessonExample firstExample =
+          fixtureLesson().cards.first.examples.first;
+      final Finder playButton = find.byKey(const Key('lesson-example-play-0'));
+      final Finder speedButton = find.byKey(const Key('lesson-example-speed'));
+
+      await tester.ensureVisible(playButton);
+      await tester.tap(playButton);
+      await tester.pumpAndSettle();
+      expect(client.texts, <String>[firstExample.english]);
+      expect(client.languages, <String>['en-US']);
+      expect(client.rates, <double>[0.75]);
+
+      await tester.ensureVisible(speedButton);
+      await tester.tap(speedButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1.5×').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(playButton);
+      await tester.pumpAndSettle();
+      expect(client.texts, <String>[firstExample.english, firstExample.english]);
+      expect(client.rates, <double>[0.75, 1.5]);
+
+      // Main narration still uses its own rate (0.75x) and full script.
+      final ProviderContainer container = ProviderScope.containerOf(
+        tester.element(find.byType(LessonDialog)),
+      );
+      expect(container.read(learningSettingsProvider).ttsRate, 0.75);
+      client.rates.clear();
+      client.texts.clear();
+      await tester.tap(find.byKey(const Key('lesson-speak')));
+      await tester.pumpAndSettle();
+      expect(client.texts, hasLength(20));
+      expect(client.rates, everyElement(0.75));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'dialogue play button shows loading state and ignores repeated taps',
+    (WidgetTester tester) async {
+      final _SlowEdgeClient edge = _SlowEdgeClient();
+      await host(
+        tester,
+        saved: true,
+        voice: WordPronunciationService(
+          selectedEngine: edgeTtsEngineId,
+          edgeClient: edge,
+          ttsClient: _RateClient(),
+        ),
+      );
+      expect(edge.prefetched, isNotEmpty);
+
+      final Finder playButton = find.byKey(const Key('lesson-example-play-0'));
+      await tester.ensureVisible(playButton);
+      await tester.tap(playButton);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('加载中'), findsOneWidget);
+      expect(edge.speakCalls, 1);
+
+      // Repeated taps while loading must be ignored.
+      await tester.tap(playButton);
+      await tester.tap(playButton);
+      await tester.pump();
+      expect(edge.speakCalls, 1);
+      expect(find.text('加载中'), findsOneWidget);
+
+      // Once audio starts playing, button switches to 停止.
+      edge.readyToPlay.complete();
+      await tester.pump();
+      expect(find.text('停止'), findsOneWidget);
+
+      edge.finishPlayback.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('停止'), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 

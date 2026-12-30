@@ -5,10 +5,11 @@ import '../phrase_book_provider.dart';
 
 enum _PhraseAction { edit, review, source, delete }
 
-class PhraseCard extends StatelessWidget {
+class PhraseCard extends StatefulWidget {
   const PhraseCard({
     required this.phrase,
     required this.isSpeaking,
+    this.isLoading = false,
     required this.onSpeak,
     required this.onEdit,
     required this.onDelete,
@@ -19,6 +20,7 @@ class PhraseCard extends StatelessWidget {
 
   final PhraseEntry phrase;
   final bool isSpeaking;
+  final bool isLoading;
   final VoidCallback onSpeak;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -26,23 +28,58 @@ class PhraseCard extends StatelessWidget {
   final VoidCallback onOpenSource;
 
   @override
+  State<PhraseCard> createState() => _PhraseCardState();
+}
+
+class _PhraseCardState extends State<PhraseCard> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool compact = constraints.maxWidth < 720;
-        return DecoratedBox(
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
           decoration: BoxDecoration(
-            color: AppDesignTokens.appWhite,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppDesignTokens.borderGray, width: 2),
-            boxShadow: AppDesignTokens.toyCardShadow,
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 16 : 22,
-              vertical: compact ? 16 : 18,
+            border: Border.all(
+              color: _hovered
+                  ? AppDesignTokens.brandGreen.withValues(alpha: 0.65)
+                  : AppDesignTokens.borderGray,
+              width: 2,
             ),
-            child: compact ? _buildCompact() : _buildWide(),
+            boxShadow: _hovered
+                ? <BoxShadow>[
+                    BoxShadow(
+                      color: AppDesignTokens.brandGreen.withValues(alpha: 0.14),
+                      blurRadius: 14,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : AppDesignTokens.toyCardShadow,
+          ),
+          child: Material(
+            color: _hovered ? const Color(0xFFF9FDF6) : AppDesignTokens.appWhite,
+            borderRadius: BorderRadius.circular(22),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(22),
+              mouseCursor: SystemMouseCursors.click,
+              hoverColor: AppDesignTokens.brandGreen.withValues(alpha: 0.04),
+              splashColor: AppDesignTokens.brandGreen.withValues(alpha: 0.10),
+              onHover: (bool hovered) {
+                if (_hovered != hovered) setState(() => _hovered = hovered);
+              },
+              onTap: widget.onOpenSource,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 16 : 22,
+                  vertical: compact ? 16 : 18,
+                ),
+                child: compact ? _buildCompact() : _buildWide(),
+              ),
+            ),
           ),
         );
       },
@@ -52,19 +89,33 @@ class PhraseCard extends StatelessWidget {
   Widget _buildWide() {
     return Row(
       children: <Widget>[
-        _PlayButton(onPressed: onSpeak, isSpeaking: isSpeaking),
+        _PlayButton(
+          onPressed: widget.onSpeak,
+          isSpeaking: widget.isSpeaking,
+          isLoading: widget.isLoading,
+        ),
         const SizedBox(width: 16),
-        Expanded(flex: 5, child: _PhraseText(phrase: phrase)),
+        Expanded(
+          flex: 5,
+          child: _PhraseText(phrase: widget.phrase, hovered: _hovered),
+        ),
         const SizedBox(width: 20),
-        SizedBox(width: 180, child: _SourceMeta(phrase: phrase)),
+        SizedBox(width: 180, child: _SourceMeta(phrase: widget.phrase)),
         const SizedBox(width: 12),
-        SizedBox(width: 112, child: _ReviewStatus(phrase: phrase)),
+        SizedBox(width: 112, child: _ReviewStatus(phrase: widget.phrase)),
         const SizedBox(width: 6),
         _PhraseMenu(
-          onEdit: onEdit,
-          onDelete: onDelete,
-          onMarkForReview: onMarkForReview,
-          onOpenSource: onOpenSource,
+          onEdit: widget.onEdit,
+          onDelete: widget.onDelete,
+          onMarkForReview: widget.onMarkForReview,
+          onOpenSource: widget.onOpenSource,
+        ),
+        Icon(
+          Icons.chevron_right_rounded,
+          size: 20,
+          color: _hovered
+              ? AppDesignTokens.brandGreenDark
+              : AppDesignTokens.textSecondary.withValues(alpha: 0.45),
         ),
       ],
     );
@@ -74,31 +125,45 @@ class PhraseCard extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        _PlayButton(onPressed: onSpeak, isSpeaking: isSpeaking),
+        _PlayButton(
+          onPressed: widget.onSpeak,
+          isSpeaking: widget.isSpeaking,
+          isLoading: widget.isLoading,
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              _PhraseText(phrase: phrase),
+              _PhraseText(phrase: widget.phrase, hovered: _hovered),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 12,
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
-                  _SourceMeta(phrase: phrase),
-                  _ReviewStatus(phrase: phrase),
+                  _SourceMeta(phrase: widget.phrase),
+                  _ReviewStatus(phrase: widget.phrase),
                 ],
               ),
             ],
           ),
         ),
         _PhraseMenu(
-          onEdit: onEdit,
-          onDelete: onDelete,
-          onMarkForReview: onMarkForReview,
-          onOpenSource: onOpenSource,
+          onEdit: widget.onEdit,
+          onDelete: widget.onDelete,
+          onMarkForReview: widget.onMarkForReview,
+          onOpenSource: widget.onOpenSource,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: _hovered
+                ? AppDesignTokens.brandGreenDark
+                : AppDesignTokens.textSecondary.withValues(alpha: 0.45),
+          ),
         ),
       ],
     );
@@ -106,21 +171,41 @@ class PhraseCard extends StatelessWidget {
 }
 
 class _PlayButton extends StatelessWidget {
-  const _PlayButton({required this.onPressed, required this.isSpeaking});
+  const _PlayButton({
+    required this.onPressed,
+    required this.isSpeaking,
+    required this.isLoading,
+  });
 
   final VoidCallback onPressed;
   final bool isSpeaking;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
     return IconButton.outlined(
-      onPressed: onPressed,
-      tooltip: isSpeaking ? '停止朗读' : '播放英文',
-      icon: Icon(isSpeaking ? Icons.pause_rounded : Icons.play_arrow_rounded),
+      onPressed: isLoading ? null : onPressed,
+      tooltip: isLoading
+          ? '正在准备朗读…'
+          : isSpeaking
+          ? '停止朗读'
+          : '播放英文',
+      icon: isLoading
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                color: AppDesignTokens.primaryBlueDark,
+              ),
+            )
+          : Icon(
+              isSpeaking ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            ),
       color: AppDesignTokens.primaryBlueDark,
       style: IconButton.styleFrom(
         minimumSize: const Size(56, 56),
-        backgroundColor: isSpeaking
+        backgroundColor: isSpeaking || isLoading
             ? AppDesignTokens.skyLight
             : AppDesignTokens.appWhite,
         side: const BorderSide(color: AppDesignTokens.primaryBlue, width: 2),
@@ -131,9 +216,10 @@ class _PlayButton extends StatelessWidget {
 }
 
 class _PhraseText extends StatelessWidget {
-  const _PhraseText({required this.phrase});
+  const _PhraseText({required this.phrase, this.hovered = false});
 
   final PhraseEntry phrase;
+  final bool hovered;
 
   @override
   Widget build(BuildContext context) {
@@ -142,11 +228,13 @@ class _PhraseText extends StatelessWidget {
       children: <Widget>[
         Text(
           phrase.english,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
             height: 1.35,
-            color: AppDesignTokens.textPrimary,
+            color: hovered
+                ? AppDesignTokens.brandGreenDark
+                : AppDesignTokens.textPrimary,
           ),
         ),
         const SizedBox(height: 5),

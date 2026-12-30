@@ -32,6 +32,8 @@ class _PhrasesScreenState extends ConsumerState<PhrasesScreen> {
   String selectedCourse = '全部课程';
   _PhraseView selectedView = _PhraseView.due;
   String? speakingPhraseId;
+  bool _speakingLoading = false;
+  int _speakSession = 0;
   WordPronunciationService? pronunciationService;
 
   @override
@@ -119,16 +121,32 @@ class _PhrasesScreenState extends ConsumerState<PhrasesScreen> {
               const SizedBox(height: 18),
               Row(
                 children: <Widget>[
-                  const Expanded(
-                    child: Text(
-                      '短语',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: AppDesignTokens.textPrimary,
-                      ),
+                  const Text(
+                    '短语',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: AppDesignTokens.textPrimary,
                     ),
                   ),
+                  if (filtered.isNotEmpty) ...<Widget>[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '点击卡片可回看原视频，点击左侧按钮朗读英文',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppDesignTokens.textSecondary.withValues(
+                            alpha: 0.85,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ] else
+                    const Spacer(),
+                  const SizedBox(width: 8),
                   Text(
                     '${filtered.length} 条',
                     style: const TextStyle(
@@ -158,6 +176,8 @@ class _PhrasesScreenState extends ConsumerState<PhrasesScreen> {
                     return PhraseCard(
                       phrase: phrase,
                       isSpeaking: speakingPhraseId == phrase.id,
+                      isLoading:
+                          speakingPhraseId == phrase.id && _speakingLoading,
                       onSpeak: () => _toggleSpeak(phrase),
                       onEdit: () => _showPhraseDialog(phrase),
                       onDelete: () => _confirmDelete(phrase),
@@ -351,8 +371,13 @@ class _PhrasesScreenState extends ConsumerState<PhrasesScreen> {
       wordPronunciationServiceProvider,
     );
     pronunciationService = service;
+    if (speakingPhraseId == phrase.id && _speakingLoading) return;
     if (speakingPhraseId == phrase.id) {
-      setState(() => speakingPhraseId = null);
+      _speakSession++;
+      setState(() {
+        speakingPhraseId = null;
+        _speakingLoading = false;
+      });
       try {
         await service.stop();
       } on WordPronunciationException catch (error) {
@@ -360,14 +385,27 @@ class _PhrasesScreenState extends ConsumerState<PhrasesScreen> {
       }
       return;
     }
-    setState(() => speakingPhraseId = phrase.id);
+    final int session = ++_speakSession;
+    setState(() {
+      speakingPhraseId = phrase.id;
+      _speakingLoading = true;
+    });
     try {
-      await service.speak(phrase.english);
+      await service.speak(
+        phrase.english,
+        onPlaybackStart: () {
+          if (!mounted || session != _speakSession || !_speakingLoading) return;
+          setState(() => _speakingLoading = false);
+        },
+      );
     } on WordPronunciationException catch (error) {
-      if (mounted) _showMessage(error.message);
+      if (mounted && session == _speakSession) _showMessage(error.message);
     } finally {
-      if (mounted && speakingPhraseId == phrase.id) {
-        setState(() => speakingPhraseId = null);
+      if (mounted && session == _speakSession) {
+        setState(() {
+          speakingPhraseId = null;
+          _speakingLoading = false;
+        });
       }
     }
   }

@@ -10,6 +10,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'config/theme/theme_logic.dart';
 import 'config/theme/theme_ui_model.dart';
 import 'features/settings/presentation/app_update_provider.dart';
+import 'features/shared/data/word_pronunciation_service.dart';
 import 'flavors/app_flavor.dart';
 import 'router/app_router.dart';
 
@@ -21,6 +22,8 @@ class MyApp extends ConsumerStatefulWidget {
 }
 
 class _MyAppState extends ConsumerState<MyApp> {
+  final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey =
+      GlobalKey<ScaffoldMessengerState>();
   AppLifecycleListener? _lifecycleListener;
   Timer? _updateTimer;
   bool _checkingAutomatically = false;
@@ -63,6 +66,21 @@ class _MyAppState extends ConsumerState<MyApp> {
   Widget build(BuildContext context) {
     final ThemeUiModel currentTheme = ref.watch(themeLogicProvider);
     final GoRouter router = ref.watch(goRouterProvider);
+    ref.listen<int>(ttsFallbackEventProvider, (int? previous, int next) {
+      if (previous == null || next <= previous) return;
+      _scaffoldMessengerKey.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: const Text('网络不可用，已自动切换为「系统本地语音」继续朗读'),
+            action: SnackBarAction(
+              label: '语音设置',
+              onPressed: () => router.goNamed(SGRoute.settings.name),
+            ),
+          ),
+        );
+    });
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -72,6 +90,7 @@ class _MyAppState extends ConsumerState<MyApp> {
         systemNavigationBarContrastEnforced: false,
       ),
       child: MaterialApp.router(
+        scaffoldMessengerKey: _scaffoldMessengerKey,
         routerConfig: router,
 
         /// Localization is not available for the title.

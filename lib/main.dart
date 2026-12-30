@@ -85,6 +85,9 @@ Future<void> _configureDesktopWindow() async {
           titleBarStyle: TitleBarStyle.hidden,
           windowButtonVisibility: true,
         )
-      : const WindowOptions();
+      : const WindowOptions(
+          size: Size(1440, 960),
+          center: true,
+        );
   await windowManager.waitUntilReadyToShow(options);
 }
