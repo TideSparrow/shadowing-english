@@ -88,3 +88,6 @@ yarn.lock
 
 # FVM Version Cache
 .fvm/
+
+# Local OpenFilm video project & cache
+promo-video/

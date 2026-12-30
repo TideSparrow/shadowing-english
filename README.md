@@ -27,9 +27,9 @@
 
 ## 视频简介
 
-https://github.com/user-attachments/assets/17b89c21-867e-486a-98f8-5fcb95405c43
+[![点击播放 Shadowing English 宣传视频](assets/showcase/promo-cover.jpg)](https://tidesparrow.github.io/shadowing-english/media/shadowing-english-promo.mp4)
 
-[直接打开 MP4](https://tidesparrow.github.io/shadowing-english/media/shadowing-english-promo.mp4)
+[▶ 直接播放宣传视频（MP4 · 1080p 60fps 含中文配音）](https://tidesparrow.github.io/shadowing-english/media/shadowing-english-promo.mp4)
 
 ## 功能截图
 

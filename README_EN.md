@@ -25,6 +25,12 @@ English · [中文](README.md)
 
 Reference for future planning: [Everyone Can Use English / Enjoy](https://github.com/ZuodaoTech/everyone-can-use-english), focusing on learning methods and AI-assisted practice workflows. Candidate improvements will be evaluated through the roadmap.
 
+## Video overview
+
+[![Watch the Shadowing English promo video](assets/showcase/promo-cover.jpg)](https://tidesparrow.github.io/shadowing-english/media/shadowing-english-promo.mp4)
+
+[▶ Play promo video directly (MP4 · 1080p 60fps)](https://tidesparrow.github.io/shadowing-english/media/shadowing-english-promo.mp4)
+
 ## Screenshots
 
 | Sentence-by-sentence player | Import local videos and subtitles |
